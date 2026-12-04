@@ -52,7 +52,7 @@ The original project keeps moving while the port is developed, and this branch s
 
 ## Build and test
 
-Requirements: .NET 10 SDK, the `maui-android` workload, Android SDK (API 36).
+Requirements: .NET 10 SDK, the `maui-android` workload, Android SDK (API 36). `global.json` pins the SDK to 10.0.404: the iOS workload set and the CI runner's Xcode have to agree exactly, and letting a newer SDK win silently changes which iOS pack is used (see the note at the top of `.github/workflows/ios.yml`).
 
 ```bash
 git submodule update --init --recursive

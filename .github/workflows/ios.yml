@@ -9,11 +9,16 @@ name: ios
 # The iOS target is opt-in: see the TargetFrameworks condition in
 # src/PKForge.App/PKForge.App.csproj.
 #
-# The Xcode selection below is load-bearing. Every .NET for iOS release pins one exact
-# Xcode major.minor, and `macos-latest` moves on its own schedule: the pack this SDK band
-# installs (iOS 26.0.11017) requires Xcode 26.0, while the image now defaults to 26.6. Without
-# the pin the job stops at Xamarin.Shared.Sdk.targets before compiling a single line.
-# Progress and the run that proved it: docs/ios-port-progress.md.
+# Two things here are load-bearing, and both are about matching Xcode exactly: every .NET for
+# iOS release requires one Xcode major.minor, and the pairing is one-way.
+#
+#   global.json pins SDK 10.0.404. The image also carries a .NET 11 SDK, which is what `dotnet`
+#   used to pick by default; the resulting workload set (11.0.100.1) gives a net10.0-ios build
+#   the iOS 26.0 pack (26.0.11017), which requires Xcode 26.0.
+#   `--version 10.0.401` installs iOS 26.5.10318 instead, which requires Xcode 26.6.
+#   The image's default Xcode is 26.6, so nothing is selected on the runner: 26.0 is present
+#   but incomplete (its MacOSX.sdk is missing, so actool cannot run - run 47256373351).
+# Progress and the runs that proved it: docs/ios-port-progress.md.
 
 on:
   workflow_dispatch:
@@ -33,13 +38,16 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      # The workload's iOS pack requires exactly Xcode 26.0, and the image uses 26.6 by
-      # default. 26.0.1 still has major.minor 26.0, which is what the requirement compares.
-      - name: Select the Xcode the iOS workload expects
-        run: sudo xcode-select -s /Applications/Xcode_26.0.app
+      # Evidence for the next reader: both of these ended up mismatched with the workload once.
+      - name: Show the SDK and Xcode this job will use
+        run: |
+          set -euo pipefail
+          dotnet --version
+          xcodebuild -version
 
+      # The workload set is pinned, not floated: see the note at the top of this file.
       - name: Install the MAUI iOS workload
-        run: dotnet workload install maui-ios
+        run: dotnet workload install maui-ios --version 10.0.401
 
       - name: Publish the app for ios-arm64
         run: >

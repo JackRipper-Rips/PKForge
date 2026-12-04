@@ -9,9 +9,11 @@ name: ios
 # The iOS target is opt-in: see the TargetFrameworks condition in
 # src/PKForge.App/PKForge.App.csproj.
 #
-# EXPECTED TO FAIL until Phase 1 of docs/ios-port-plan.md lands: 18 files still call
-# Android APIs unconditionally, so the iOS compile stops there. Progress:
-# docs/ios-port-progress.md.
+# The Xcode selection below is load-bearing. Every .NET for iOS release pins one exact
+# Xcode major.minor, and `macos-latest` moves on its own schedule: the pack this SDK band
+# installs (iOS 26.0.11017) requires Xcode 26.0, while the image now defaults to 26.6. Without
+# the pin the job stops at Xamarin.Shared.Sdk.targets before compiling a single line.
+# Progress and the run that proved it: docs/ios-port-progress.md.
 
 on:
   workflow_dispatch:
@@ -30,6 +32,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+
+      # The workload's iOS pack requires exactly Xcode 26.0, and the image uses 26.6 by
+      # default. 26.0.1 still has major.minor 26.0, which is what the requirement compares.
+      - name: Select the Xcode the iOS workload expects
+        run: sudo xcode-select -s /Applications/Xcode_26.0.app
 
       - name: Install the MAUI iOS workload
         run: dotnet workload install maui-ios

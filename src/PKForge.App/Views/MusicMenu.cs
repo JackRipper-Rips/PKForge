@@ -33,8 +33,11 @@ public static class MusicMenu
                 ? $"Playing: {music.Library[index].Title}"
                 : music.IsOn && music.Library.Count > 0 ? $"Silence here ({PlaceName(music.Place)})."
                 : $"Library: {music.Library.Count} track(s)";
+#if ANDROID
+            // The iOS player keeps no error to report: it stays silent by design.
             if (music is Platforms.Android.MusicPlayer { LastError: { } error })
                 message += $"\nLast error: {error}";
+#endif
             PadOption[] options =
             [
                 new(music.IsOn ? "Pause" : "Play", IconPath: music.IsOn ? "pause" : "play"),

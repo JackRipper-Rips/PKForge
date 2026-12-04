@@ -11,7 +11,12 @@ namespace PKForge.App.Services;
 public static class PaintClock
 {
 #if DIAGNOSTIC
+#if ANDROID
     private static readonly bool On = Android.Util.Log.IsLoggable("PKF-FRAME", Android.Util.LogPriority.Debug);
+#else
+    /// <summary>No logcat to ask on iOS, so this tracing stays off there.</summary>
+    private static readonly bool On = false;
+#endif
 #endif
 
     public readonly record struct Probe(long Ticks, long Bytes);

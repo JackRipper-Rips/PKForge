@@ -239,11 +239,20 @@ public sealed class SecondScreenBoxPage : ContentPage
         SecondScreenMode.DisableForSession($"the lower screen's {what} failed", error);
         var host = IPlatformApplication.Current?.Services.GetService<ISecondaryDisplayHost>();
         try { _ = host?.DismissAsync(); }
-        catch (Exception dismiss) when (dismiss is InvalidOperationException or Java.Lang.Exception)
+        catch (Exception dismiss) when (IsDismissFailure(dismiss))
         {
             AppLog.Error("second", "Dismissing the lower screen failed", dismiss);
         }
     }
+
+    // Android's display host can surface its own Java exceptions; the iOS stub only throws
+    // InvalidOperationException.
+    private static bool IsDismissFailure(Exception error) =>
+#if ANDROID
+        error is InvalidOperationException or Java.Lang.Exception;
+#else
+        error is InvalidOperationException;
+#endif
 
     public ValueTask RefreshPokeparkJournalAsync(CancellationToken cancellationToken = default)
     {

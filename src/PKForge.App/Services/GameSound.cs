@@ -5,6 +5,11 @@ namespace PKForge.App.Services;
 /// time, and the player's music steps back while it plays. Never heard with the app off the
 /// screen, and a sound that cannot play leaves its scene silent.
 /// </summary>
+/// <remarks>
+/// The player itself is Android's <c>MediaPlayer</c>. iOS has no implementation yet (Phase 4 of
+/// the iOS port), so there every sound is silently skipped — which is exactly the contract this
+/// class already promises for a sound it cannot play.
+/// </remarks>
 public sealed class GameSound
 {
     /// <summary>An earned achievement: the gym badge fanfare (3.84 s).</summary>
@@ -16,16 +21,29 @@ public sealed class GameSound
     /// </summary>
     public static GameSound Evolution { get; } = new("evolution_sound", "evolution.m4a", TimeSpan.FromSeconds(7));
 
+    private readonly string _key, _file;
+
+#if ANDROID
     private const float Gain = 0.64f;
 
-    private readonly string _key, _file;
     /// <summary>Longer than the sound: whatever the platform player does, nothing waits past this.</summary>
     private readonly TimeSpan _longest;
+#endif
 
-    private GameSound(string key, string file, TimeSpan longest) => (_key, _file, _longest) = (key, file, longest);
+    private GameSound(string key, string file, TimeSpan longest)
+    {
+        (_key, _file) = (key, file);
+#if ANDROID
+        _longest = longest;
+#endif
+    }
 
     private static readonly object Gate = new();
+
+#if ANDROID
     private static Playing? _playing;
+#endif
+
     private static bool _away;
 
     public bool IsOn
@@ -48,27 +66,39 @@ public sealed class GameSound
     public async Task<Task?> StartAsync()
     {
         if (!IsOn || _away) return null;
+#if ANDROID
         return await Task.Run(OpenAsync) is { } ended ? Task.WhenAny(ended, Task.Delay(_longest)) : null;
+#else
+        // No iOS player yet: say so once per request, then leave the scene silent.
+        await Task.CompletedTask;
+        AppLog.Info("sound", $"{_file} not played: no iOS player yet");
+        return null;
+#endif
     }
 
     /// <summary>Cuts this sound if it is the one playing.</summary>
     public void Stop()
     {
+#if ANDROID
         Playing? playing;
         lock (Gate) playing = _playing;
         if (playing?.Sound == this) End(playing);
+#endif
     }
 
     /// <summary>The app left the screen: the sound stops with it.</summary>
     public static void PauseForBackground()
     {
         _away = true;
+#if ANDROID
         StopAny();
+#endif
     }
 
     /// <summary>The app is back; a sound it cut is not played again.</summary>
     public static void ResumeFromBackground() => _away = false;
 
+#if ANDROID
     private sealed record Playing(GameSound Sound, global::Android.Media.MediaPlayer Player, TaskCompletionSource Ended);
 
     private static Platforms.Android.MusicPlayer? Music =>
@@ -157,4 +187,5 @@ public sealed class GameSound
         lock (Gate) sounding = _playing is not null;
         Music?.StepBack(sounding);
     });
+#endif
 }

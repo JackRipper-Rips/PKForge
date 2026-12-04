@@ -168,6 +168,7 @@ public sealed partial class HomePage : ContentPage, IPadHandler
     /// The shelf's selection is drawn by PKForge (the cyan frame); Android's own focused
     /// state is the grey box that sticks around until the next tap, so it is disabled here.
     /// </summary>
+#if ANDROID
     private static void BlockNativeFocus(View view)
     {
         view.HandlerChanged += (_, _) =>
@@ -179,6 +180,10 @@ public sealed partial class HomePage : ContentPage, IPadHandler
             }
         };
     }
+#else
+    /// <summary>iOS draws its own focused state, so there is nothing to take away from the shelf.</summary>
+    private static void BlockNativeFocus(View view) { }
+#endif
 
     /// <summary>
     /// Handles touch on <paramref name="view"/> from the native touch stream: a press released
@@ -187,6 +192,7 @@ public sealed partial class HomePage : ContentPage, IPadHandler
     /// listener a MAUI tap recognizer relies on, so a recognizer on the same view never fires.
     /// A drag that scrolls the shelf cancels the press.
     /// </summary>
+#if ANDROID
     private static void AttachPress(View view, Action onTap, Action onLongPress)
     {
         view.HandlerChanged += (_, _) =>
@@ -233,6 +239,18 @@ public sealed partial class HomePage : ContentPage, IPadHandler
             };
         };
     }
+#else
+    /// <summary>
+    /// iOS has no native touch stream to watch, so a recognizer does the tapping. A long press
+    /// waits for the port's own gesture: the pad's A button already covers what it opens.
+    /// </summary>
+    private static void AttachPress(View view, Action onTap, Action onLongPress)
+    {
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += (_, _) => onTap();
+        view.GestureRecognizers.Add(tap);
+    }
+#endif
 
     // Once per launch, not per page: a color scheme change rebuilds Home, and the new page
     // must not scan, welcome or check for updates again.
@@ -1164,7 +1182,7 @@ public sealed partial class HomePage : ContentPage, IPadHandler
         }
         catch (Exception error)
         {
-            Android.Util.Log.Warn("PKForgeUpdate", $"Automatic update check failed: {error}");
+            AppLog.Warn("update", $"Automatic update check failed: {error}");
             if (!automatic)
                 _viewModel.Status = $"Update check failed. {Domain.ErrorText.Plain(error)}";
             return;
@@ -1220,7 +1238,7 @@ public sealed partial class HomePage : ContentPage, IPadHandler
         }
         catch (Exception error)
         {
-            Android.Util.Log.Error("PKForgeUpdate", $"Download/install failed: {error}");
+            AppLog.Error("update", $"Download/install failed: {error}");
             _viewModel.Status = $"Update failed. {Domain.ErrorText.Plain(error)}";
             var openRelease = await PadMenu.ConfirmAsync(_hostGrid, "Open the release page?",
                 "The update could not be installed. You can get it from the GitHub release page.", "Open");

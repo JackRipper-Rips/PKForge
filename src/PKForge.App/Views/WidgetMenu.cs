@@ -62,7 +62,11 @@ public sealed class WidgetMenu : IPadHandler
             if (Preferences.Default.Get(HintKey, false) || HomeWidgets.HasAny(kind)) return false;
             Preferences.Default.Set(HintKey, true);
         }
+#if ANDROID
         catch (Exception ex) when (ex is InvalidOperationException or Java.Lang.Exception) { return false; }
+#else
+        catch (Exception ex) when (ex is InvalidOperationException) { return false; }
+#endif
         var tab = kind switch { HomeWidgetKind.Walker => HomeWidgetTab.Walker, HomeWidgetKind.Partner => HomeWidgetTab.Partner, _ => HomeWidgetTab.Egg };
         var choice = await PadMenu.ShowAsync(host, "Home-screen widgets", line,
             new PadOption("Show me", IconPath: "park"), new PadOption("Not now", IconPath: "close"));
@@ -200,6 +204,7 @@ public sealed class WidgetMenu : IPadHandler
         WidgetPicture? picture = null;
         try
         {
+#if ANDROID
             await PixelFont.WarmAsync();
             var context = Android.App.Application.Context;
             var living = _parkLiving;
@@ -212,6 +217,10 @@ public sealed class WidgetMenu : IPadHandler
                 : living
                     ? await Task.Run(() => LiveParkWidget.Render(context, WidgetLayout.ParkSize(size), w, h, 64L << 20, DateTime.Now))
                     : await Task.Run(() => HomeWidgets.RenderPark(context, size, w, h));
+#else
+            // No iOS widget picture: the menu is browsable, its preview stays empty.
+            await Task.CompletedTask;
+#endif
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or ArgumentException)
         {

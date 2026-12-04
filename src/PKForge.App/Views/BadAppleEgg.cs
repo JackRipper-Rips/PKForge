@@ -1,4 +1,6 @@
+#if ANDROID
 using MediaPlayer = Android.Media.MediaPlayer;
+#endif
 using PKForge.App.Services;
 using PKForge.Chrome;
 using PKForge.Domain;
@@ -13,6 +15,10 @@ namespace PKForge.App.Views;
 /// screen, with its song. Nothing is loaded until it starts. The picture follows the song's
 /// clock; B, a tap or leaving the app stops it, and the player's own music picks up where it was.
 /// </summary>
+/// <remarks>
+/// iOS has no song yet (Phase 4 of the iOS port), so there the picture runs on its own stopwatch
+/// — a path this class already has for a song that will not play.
+/// </remarks>
 public sealed class BadAppleEgg : IPadHandler
 {
     private readonly TaskCompletionSource _done = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -24,9 +30,13 @@ public sealed class BadAppleEgg : IPadHandler
     private readonly BadAppleFrames _frames;
     private readonly BadApplePainter _painter;
     private readonly SKFont _font = new(BoxBrowserPage.PixelTypeface(), 20);
-    private readonly Platforms.Android.MusicPlayer? _music;
     private readonly System.Diagnostics.Stopwatch _clock = new();
+
+#if ANDROID
+    private readonly Platforms.Android.MusicPlayer? _music;
     private MediaPlayer? _song;
+#endif
+
     private bool _closed;
 
     public static async Task PlayAsync(Grid host)
@@ -52,9 +62,11 @@ public sealed class BadAppleEgg : IPadHandler
         var names = services?.GetService<IGameDataService>()?.SpeciesNames.Skip(1).Where(name => name.Length > 0) ?? [];
         _painter = new BadApplePainter(_font, "PKFORGE·" + string.Concat(names.Select(name => name.ToUpperInvariant() + "·")));
 
+#if ANDROID
         // The player's music steps aside the way it does when the app leaves the screen.
         _music = services?.GetService<IMusicPlayer>() as Platforms.Android.MusicPlayer;
         _music?.PauseForBackground();
+#endif
         App.Suspended += Close;
 
         _canvas = new SKCanvasView { EnableTouchEvents = true };
@@ -77,6 +89,7 @@ public sealed class BadAppleEgg : IPadHandler
     /// <summary>The song plays from a copy in the cache: MediaPlayer cannot read the APK's compressed assets.</summary>
     private async Task StartSongAsync()
     {
+#if ANDROID
         try
         {
             var path = Path.Combine(FileSystem.CacheDirectory, "badapple.m4a");
@@ -101,6 +114,10 @@ public sealed class BadAppleEgg : IPadHandler
             // No song: the picture still plays, on its own clock.
             AppLog.Warn("about", $"The easter egg plays without its song: {error.Message}");
         }
+#else
+        // No iOS song yet: the picture still plays, on its own clock.
+        await Task.CompletedTask;
+#endif
         _clock.Start();
         _frame.Request();
     }
@@ -118,12 +135,16 @@ public sealed class BadAppleEgg : IPadHandler
         App.Suspended -= Close;
         _router?.Remove(this);
         _host.Remove(_overlay);
+#if ANDROID
         _song?.Stop();
         _song?.Release();
         _song = null;
+#endif
         _frames.Dispose();
         _font.Dispose();
+#if ANDROID
         _music?.ResumeFromBackground();
+#endif
         _done.TrySetResult();
     }
 
@@ -133,12 +154,22 @@ public sealed class BadAppleEgg : IPadHandler
         var theme = ColorTheme.Current;
         canvas.Clear(theme.Light ? theme.Deck : theme.Void); // the glyphs are the theme's Bright: dark on a light theme
         if (_closed || !_clock.IsRunning) return;
+#if ANDROID
+        // The song is the clock when it plays, so the picture cannot drift from it.
         var ms = _song is { } song ? song.CurrentPosition : _clock.ElapsedMilliseconds;
         if (!_frames.SeekForward((int)(ms * _frames.Fps / 1000)))
         {
             if (_song is null) MainThread.BeginInvokeOnMainThread(Close);
             return;
         }
+#else
+        var ms = _clock.ElapsedMilliseconds;
+        if (!_frames.SeekForward((int)(ms * _frames.Fps / 1000)))
+        {
+            MainThread.BeginInvokeOnMainThread(Close);
+            return;
+        }
+#endif
         _painter.Paint(canvas, new SKRect(0, 0, args.Info.Width, args.Info.Height), _frames, _font, theme);
         _frame.Request();
     }

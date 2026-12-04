@@ -1,5 +1,7 @@
 using System.Globalization;
+#if ANDROID
 using Android.Content;
+#endif
 using PKForge.Domain;
 using PKForge.Infrastructure;
 
@@ -10,6 +12,11 @@ namespace PKForge.App.Services;
 /// preference with its exact type, builds the archive, keeps a safety archive before an
 /// import, and remembers the folders to link again.
 /// </summary>
+/// <remarks>
+/// The preference half is Android's <c>SharedPreferences</c>. On iOS the archive still carries
+/// every file, and preferences are skipped with a warning until Phase 4 of the iOS port reads
+/// them from <c>NSUserDefaults</c>.
+/// </remarks>
 public static class AppDataTransfer
 {
     private const int SafetyArchivesKept = 3;
@@ -19,6 +26,7 @@ public static class AppDataTransfer
     /// <summary>Safety archives live beside the data but outside what an archive holds.</summary>
     public static string SafetyFolder => Path.Combine(Root, "data-safety");
 
+#if ANDROID
     // MAUI keeps Preferences.Default in the app's default shared preferences file.
     private static ISharedPreferences Store =>
         Android.App.Application.Context.GetSharedPreferences($"{Android.App.Application.Context.PackageName}_preferences", FileCreationMode.Private)
@@ -60,6 +68,14 @@ public static class AppDataTransfer
         }
         if (!editor.Commit()) throw new IOException("The settings could not be saved.");
     }
+#else
+    /// <summary>iOS keeps them in NSUserDefaults; until that is read (Phase 4), an archive carries files only.</summary>
+    public static IReadOnlyList<PreferenceValue> ReadPreferences() => [];
+
+    /// <summary>Does nothing on iOS yet, and says so rather than silently dropping a restore.</summary>
+    public static void ApplyPreferences(IReadOnlyList<PreferenceValue> values) =>
+        AppLog.Warn("transfer", "Restoring preferences is not implemented on iOS yet; the files were restored.");
+#endif
 
     /// <summary>Writes an archive of everything here to <paramref name="path"/>.</summary>
     public static DataArchiveManifest ExportTo(string path)

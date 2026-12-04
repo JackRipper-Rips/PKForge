@@ -1,6 +1,11 @@
+using System.Diagnostics;
+#if ANDROID
 using Android.Views;
+#endif
 
 namespace PKForge.App.Services;
+
+#if ANDROID
 
 /// <summary>
 /// A loop that runs once per display refresh, on the UI thread, from the display's own vsync
@@ -69,3 +74,74 @@ public sealed class VsyncLoop : Java.Lang.Object, Choreographer.IFrameCallback
         else IsRunning = false;
     }
 }
+
+#else
+
+/// <summary>
+/// The same once-per-frame loop on iOS, driven by a 60 Hz dispatcher timer.
+/// </summary>
+/// <remarks>
+/// Placeholder for Phase 4 of the iOS port, which replaces this with <c>CADisplayLink</c>. The
+/// contract is identical, so callers do not change; what differs is quality — a dispatcher
+/// timer re-arms only after each tick has run, so it can drift against the display exactly as
+/// the Android remark above warns. Motion looks right, but do not measure frame pacing here.
+/// </remarks>
+public sealed class VsyncLoop
+{
+    private readonly Func<float, bool> _step;
+    private Microsoft.Maui.Dispatching.IDispatcherTimer? _timer;
+    private long _last;
+
+    /// <param name="step">Called each frame with the milliseconds since the last one (at most 50);
+    /// returns whether the loop goes on.</param>
+    public VsyncLoop(Func<float, bool> step) => _step = step;
+
+    public bool IsRunning { get; private set; }
+
+    /// <summary>Starts the loop (from the UI thread); nothing happens if it already runs.</summary>
+    public void Start()
+    {
+        if (IsRunning) return;
+        IsRunning = true;
+        _last = Stopwatch.GetTimestamp();
+        var dispatcher = Microsoft.Maui.Dispatching.Dispatcher.GetForCurrentThread()
+            ?? Application.Current?.Dispatcher
+            ?? throw new InvalidOperationException("No dispatcher is available on this thread.");
+        _timer = dispatcher.CreateTimer();
+        _timer.Interval = TimeSpan.FromMilliseconds(1000.0 / 60.0);
+        _timer.Tick += OnTick;
+        _timer.Start();
+    }
+
+    /// <summary>Stops the loop (from the UI thread): no further step runs.</summary>
+    public void Stop()
+    {
+        if (!IsRunning) return;
+        IsRunning = false;
+        if (_timer is null) return;
+        _timer.Tick -= OnTick;
+        _timer.Stop();
+        _timer = null;
+    }
+
+    private void OnTick(object? sender, EventArgs e)
+    {
+        if (!IsRunning) return;
+        var now = Stopwatch.GetTimestamp();
+        var elapsed = (float)Stopwatch.GetElapsedTime(_last, now).TotalMilliseconds;
+        elapsed = elapsed <= 0 ? 1000f / 60f : Math.Min(elapsed, 50f);
+        _last = now;
+        bool more;
+        try { more = _step(elapsed); }
+        catch (Exception error)
+        {
+            IsRunning = false;
+            AppLog.Error("frame", "An animation step failed; it was stopped", error);
+            return;
+        }
+        if (!IsRunning) return; // the step stopped it
+        if (!more) Stop();
+    }
+}
+
+#endif

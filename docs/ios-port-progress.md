@@ -33,7 +33,7 @@ Shared state for every agent working on the iOS port. **Read this before startin
 | Phase | State | Owner | Exit criterion met |
 |---|---|---|---|
 | 0 — Prove the pipeline | `wip` | buffy | **no** — infrastructure landed, no IPA yet (needs Phase 1) |
-| 1 — Multi-target cleanly | `todo` | — | no |
+| 1 — Multi-target cleanly | `wip` | buffy | **no** — all 18 files guarded and structurally checked; no IPA yet (CI has not run) |
 | 2 — Storage and save round-trip | `todo` | — | no |
 | 3 — Save discovery | `todo` | — | no |
 | 4 — Input, audio and layout | `todo` | — | no |
@@ -58,7 +58,7 @@ A phase is `done` only when every task in it is `done`.
 | 0.5 | IPA installs in LiveContainer and reaches Home | `blocked` | — | Needs an IPA. The iOS compile currently stops at the 18 unguarded files (Phase 1) |
 | 0.6 | First CI run of `ios.yml` | `todo` | — | Expected to fail at Phase 1's files; record the first real error here |
 
-**Known state:** the branch has not been compiled for either target. No .NET workloads are installed on the development machine, so nothing was built locally. CI is the first real check.
+**Known state:** the branch has not been compiled for either target. No .NET workloads are installed on the development machine, so nothing was built locally. CI is the first real check. Phase 1's guards have been checked for structural balance only — that is not a compile.
 
 ## Phase 1 — Multi-target cleanly
 
@@ -66,26 +66,29 @@ A phase is `done` only when every task in it is `done`.
 
 Per-file guards, one task each — claim individually so two agents never edit the same file. See the plan's guard list for the API in use and the intended treatment.
 
-| # | File | State | Owner |
-|---|---|---|---|
-| 1.1 | `Services/AppLog.cs` | `todo` | — |
-| 1.2 | `Services/PerfTrace.cs` | `todo` | — |
-| 1.3 | `Services/PaintClock.cs` | `todo` | — |
-| 1.4 | `Services/VsyncLoop.cs` | `todo` | — |
-| 1.5 | `Services/CryService.cs` | `todo` | — |
-| 1.6 | `Services/GameSound.cs` | `todo` | — |
-| 1.7 | `Services/WalkerSteps.cs` | `todo` | — |
-| 1.8 | `Services/WalkerClosedCounting.cs` | `todo` | — |
-| 1.9 | `Services/AchievementService.cs` | `todo` | — |
-| 1.10 | `Services/AppDataTransfer.cs` | `todo` | — |
-| 1.11 | `Services/AppUpdateService.cs` | `todo` | — |
-| 1.12 | `Views/CapsuleSkin.cs` | `todo` | — |
-| 1.13 | `Views/WidgetMenu.cs` | `todo` | — |
-| 1.14 | `Views/HomePage.cs` | `todo` | — |
-| 1.15 | `Views/PokeparkPage.cs` | `todo` | — |
-| 1.16 | `Views/Kit.cs` | `todo` | — |
-| 1.17 | `Views/BadAppleEgg.cs` | `todo` | — |
-| 1.18 | `App.cs` (soft-input config + `Trace`) | `todo` | — |
+| # | File | State | Owner | Treatment |
+|---|---|---|---|---|
+| 1.1 | `Services/AppLog.cs` | `done` | buffy | Already guarded from branch creation; verified, no change |
+| 1.2 | `Services/PerfTrace.cs` | `done` | buffy | Already fully guarded; verified, no change |
+| 1.3 | `Services/PaintClock.cs` | `done` | buffy | `On` is the Android value under `#if ANDROID`, `false` otherwise |
+| 1.4 | `Services/VsyncLoop.cs` | `done` | buffy | Split: `Choreographer` on Android, dispatcher timer on iOS |
+| 1.5 | `Services/CryService.cs` | `done` | buffy | Already guarded with `#else` stubs; verified, no change |
+| 1.6 | `Services/GameSound.cs` | `done` | buffy | Rewritten: `SoundPool` behind `#if ANDROID`; iOS logs and stays silent |
+| 1.7 | `Services/WalkerSteps.cs` | `done` | buffy | Already guarded with `#else` stubs; verified, no change |
+| 1.8 | `Services/WalkerClosedCounting.cs` | `done` | buffy | Already guarded; verified, no change |
+| 1.9 | `Services/AchievementService.cs` | `done` | buffy | Already guarded with `#else`; verified, no change |
+| 1.10 | `Services/AppDataTransfer.cs` | `done` | buffy | `#if ANDROID` reads `SharedPreferences`; iOS returns none and warns on restore |
+| 1.11 | `Services/AppUpdateService.cs` | `done` | buffy | `using Android.App` guarded; `CanInstallUpdates` false on iOS |
+| 1.12 | `Views/CapsuleSkin.cs` | `done` | buffy | Android block already guarded; added the `#else` `Register()` so `MauiProgram` resolves |
+| 1.13 | `Views/WidgetMenu.cs` | `done` | buffy | Preview render guarded; iOS draws the rows with no widget picture |
+| 1.14 | `Views/HomePage.cs` | `done` | buffy | `BlockNativeFocus` and `AttachPress` guarded (iOS taps via a recognizer); two `Android.Util.Log` calls now go through `AppLog` |
+| 1.15 | `Views/PokeparkPage.cs` | `done` | buffy | Already guarded; verified, no change |
+| 1.16 | `Views/Kit.cs` | `done` | buffy | Already guarded; verified, no change |
+| 1.17 | `Views/BadAppleEgg.cs` | `done` | buffy | Rewritten: song and music ducking guarded; iOS plays the picture on its own clock |
+| 1.18 | `App.cs` (soft-input config + `Trace`) | `done` | buffy | `Trace` and `Music` already guarded; the soft-input call is cross-platform MAUI API; no change |
+| 1.22 | `Views/MusicMenu.cs` | `done` | buffy | Found by the post-guard sweep: the `Platforms.Android.MusicPlayer` pattern match is guarded |
+| 1.23 | `Views/SecondScreenBoxPage.cs` | `done` | buffy | Found by the sweep: `Java.Lang.Exception` in the dismiss catch moved into `IsDismissFailure`, guarded per platform |
+| 1.24 | `Views/WidgetMenu.cs` (catch filter) | `done` | buffy | Found by the sweep: a second unguarded site, `Java.Lang.Exception` in `OfferOnceAsync`'s catch filter |
 
 Supporting tasks:
 
@@ -219,3 +222,6 @@ Append-only, newest at the bottom. One row per claim, state change or finding.
 | 2026-12-04 | planning | — | Plan written. Nothing implemented; every task `todo`. |
 | 2026-12-04 | buffy | 0.1–0.4a | Branch `ios-port` created. iOS TFM added behind `IncludeIosTarget`; `Platforms/iOS/` scaffolding and seven service stubs added; `MauiProgram` registers them under `#elif IOS`; `App.cs` music references guarded; `.github/workflows/ios.yml` added. Verified: csproj and Info.plist are well-formed XML, `ios.yml` parses as YAML. **Not verified: nothing was compiled** — no .NET workloads are installed on this machine, and the iOS target cannot build on Windows in any case. |
 | 2026-12-04 | buffy | 0.5 | Left `blocked`: the iOS compile stops at the 18 unguarded files, so no IPA exists yet. Phase 1 is the unblocker. |
+| 2026-12-04 | buffy | 1.1–1.18 | All 18 files guarded. Nine already carried their guards from branch creation (`AppLog`, `PerfTrace`, `CryService`, `WalkerSteps`, `WalkerClosedCounting`, `AchievementService`, `PokeparkPage`, `Kit`, `App.cs`) and were only verified. Nine needed edits: `GameSound`, `VsyncLoop`, `PaintClock`, `BadAppleEgg`, `AppDataTransfer`, `AppUpdateService`, `CapsuleSkin`, `WidgetMenu`, `HomePage`. Behaviour is kept where the API allows: on iOS the easter egg plays silently on its own clock, the shelf taps through a recognizer, and the widget menu shows its rows without a preview. Verified: a throwaway checker confirmed every one of the 18 balances its braces, parens and brackets with `ANDROID` both defined and undefined. **Not verified: nothing was compiled** — still no workloads locally, and iOS cannot build on Windows. CI is the first real check. |
+| 2026-12-04 | buffy | 1.22–1.24 | Rather than trust the 18-file list, a throwaway sweep stripped every `#if ANDROID` block from `src/PKForge.App` and re-scanned for Android references. It found three files the list missed: `MusicMenu.cs` (a `Platforms.Android.MusicPlayer` pattern match), `SecondScreenBoxPage.cs` and `WidgetMenu.cs` (`Java.Lang.Exception` inside catch filters, which cannot be guarded in place). All three are now guarded. The sweep now finds no unguarded Android reference outside `Platforms/Android`; its only remaining hit is a `HomePage` string literal that mentions `Android/data/` as guidance text, which compiles. The same sweep reports four untouched files as unbalanced with and without guards (`PokeparkDaycareService`, `BoxBrowserViewModel`, `EggEditor`, `MonSummaryView`), which is the checker's own lexing limit around interpolated strings, not a code fault. |
+| 2026-12-04 | buffy | 1.20 | Partly done: `WidgetMenu`'s preview is guarded, so the menu renders without a widget picture on iOS. The widget trio (`HomeWidgets`, `PokeparkWidget`, `LiveParkWidget`, `WidgetHost`) still needs its own guard pass; left `todo`. |

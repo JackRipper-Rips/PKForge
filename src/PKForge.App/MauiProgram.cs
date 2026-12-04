@@ -132,6 +132,17 @@ public static class MauiProgram
         builder.Services.AddSingleton<IFolderPicker, AndroidFolderPicker>();
         builder.Services.AddSingleton<IFolderFileAccess, AndroidFolderFileAccess>();
         builder.Services.AddSingleton<IEmulatorDetectionService, AndroidEmulatorScanner>();
+#elif IOS
+        // iOS: every capability below is a stub with an empty or throwing implementation,
+        // so the graph resolves and the app can boot. Each one is replaced by a real
+        // implementation in its phase (docs/ios-port-plan.md).
+        builder.Services.AddSingleton<ISaveFileAccess, IosSaveFileAccess>();
+        builder.Services.AddSingleton<IMusicPlayer, IosMusicPlayer>();
+        builder.Services.AddSingleton<IDocumentPicker, IosDocumentPicker>();
+        builder.Services.AddSingleton<ISecondaryDisplayHost, IosSecondaryDisplayHost>();
+        builder.Services.AddSingleton<IFolderPicker, IosFolderPicker>();
+        builder.Services.AddSingleton<IFolderFileAccess, IosFolderFileAccess>();
+        builder.Services.AddSingleton<IEmulatorDetectionService, IosEmulatorDetectionService>();
 #endif
         builder.Services.AddSingleton<IWatchedRootStore, PreferencesWatchedRootStore>();
         builder.Services.AddSingleton<BoxBrowserViewModel>();

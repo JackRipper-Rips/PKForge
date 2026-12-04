@@ -1,0 +1,81 @@
+name: ios
+
+# Builds the iOS target on macOS and uploads an UNSIGNED .ipa.
+#
+# The .NET iOS build cannot run on Windows (Apple's build tools are macOS-only), so this
+# job is the only way this branch produces an IPA. LiveContainer/Sideloadly sign it on the
+# machine that installs it; no Apple account or certificate is needed here.
+#
+# The iOS target is opt-in: see the TargetFrameworks condition in
+# src/PKForge.App/PKForge.App.csproj.
+#
+# EXPECTED TO FAIL until Phase 1 of docs/ios-port-plan.md lands: 18 files still call
+# Android APIs unconditionally, so the iOS compile stops there. Progress:
+# docs/ios-port-progress.md.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ios-port]
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install the MAUI iOS workload
+        run: dotnet workload install maui-ios
+
+      - name: Publish the app for ios-arm64
+        run: >
+          dotnet publish src/PKForge.App/PKForge.App.csproj
+          -f net10.0-ios
+          -c Release
+          -p:IncludeIosTarget=true
+          -p:RuntimeIdentifier=ios-arm64
+          -p:BuildIpa=true
+          -p:EnableCodeSigning=false
+
+      # The SDK packs an .ipa itself when BuildIpa is set. If a future SDK stops doing
+      # that, the .app is still there and is wrapped the way a sideloading tool expects:
+      # a Payload/ folder holding the .app, zipped, with no signature.
+      - name: Package an unsigned IPA
+        if: always()
+        run: |
+          set -euo pipefail
+          root="$PWD"
+          mkdir -p artifacts
+
+          found=$(find src/PKForge.App/bin -name '*.ipa' -type f | head -1 || true)
+          if [ -n "$found" ]; then
+            cp "$found" artifacts/PKForge-ios-unsigned.ipa
+            echo "The SDK produced an IPA: $found"
+            exit 0
+          fi
+
+          app=$(find src/PKForge.App/bin -name '*.app' -type d | head -1 || true)
+          if [ -z "$app" ]; then
+            echo "Neither an .ipa nor an .app was produced: the iOS build did not reach packaging."
+            exit 1
+          fi
+
+          echo "Wrapping $app into Payload/ as an unsigned IPA"
+          mkdir -p build/ipa/Payload
+          cp -R "$app" build/ipa/Payload/
+          ( cd build/ipa && zip -qry "$root/artifacts/PKForge-ios-unsigned.ipa" Payload )
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pkforge-ipa
+          path: artifacts/*.ipa
+          if-no-files-found: warn
+          retention-days: 7

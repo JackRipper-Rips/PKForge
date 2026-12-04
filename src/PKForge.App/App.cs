@@ -8,25 +8,35 @@ public sealed class App : Application
     protected override void OnSleep()
     {
         Suspended?.Invoke();
+#if ANDROID
         Music?.PauseForBackground();
+#endif
         Services.GameSound.PauseForBackground();
         base.OnSleep();
     }
 
+#if ANDROID
+    /// <summary>The Android player, which owns the media session the lifecycle hooks below
+    /// drive. iOS registers a silent <see cref="Domain.IMusicPlayer"/> instead.</summary>
     private static Platforms.Android.MusicPlayer? Music =>
         IPlatformApplication.Current?.Services.GetService<Domain.IMusicPlayer>() as Platforms.Android.MusicPlayer;
+#endif
 
     /// <summary>The user's optional default background music starts with the app, once.</summary>
     protected override void OnStart()
     {
         base.OnStart();
+#if ANDROID
         Music?.MaybeAutostart();
+#endif
     }
 
     protected override void OnResume()
     {
         base.OnResume();
+#if ANDROID
         Music?.ResumeFromBackground();
+#endif
         Services.GameSound.ResumeFromBackground();
         Resumed?.Invoke();
     }

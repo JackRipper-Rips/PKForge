@@ -1,6 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0-android</TargetFramework>
+    <!--
+      Android is the default target and the only one a normal build needs.
+      The iOS target is opt-in, because the ios workload only exists on macOS:
+      pass -p:IncludeIosTarget=true and the project targets iOS instead, so a
+      restore/build then needs only that workload (see docs/ios-port-plan.md).
+    -->
+    <TargetFrameworks>net10.0-android</TargetFrameworks>
+    <TargetFrameworks Condition="'$(IncludeIosTarget)' == 'true'">net10.0-ios</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <RootNamespace>PKForge.App</RootNamespace>
     <UseMaui>true</UseMaui>
@@ -12,7 +19,10 @@
     <ApplicationTitle>PKForge</ApplicationTitle>
     <ApplicationVersion>321</ApplicationVersion>
     <ApplicationDisplayVersion>3.2.1</ApplicationDisplayVersion>
-    <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifiers Condition="'$(TargetFramework)' == 'net10.0-android'">android-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifiers Condition="'$(TargetFramework)' == 'net10.0-ios'">ios-arm64</RuntimeIdentifiers>
+    <!-- LiveContainer requires iOS 16+; 15.0 is MAUI's own floor and leaves the choice open. -->
+    <SupportedOSPlatformVersion Condition="'$(TargetFramework)' == 'net10.0-ios'">15.0</SupportedOSPlatformVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(DiagnosticBuild)' == 'true'">
     <!-- Diagnostic builds install beside production and cannot overwrite its app-private data. -->
@@ -34,7 +44,7 @@
     <PackageReference Include="ZXing.Net" Version="0.16.10" />
   </ItemGroup>
   <ItemGroup>
-    <AndroidLinkDescription Include="Platforms/Android/linker.xml" />
+    <AndroidLinkDescription Include="Platforms/Android/linker.xml" Condition="'$(TargetFramework)' == 'net10.0-android'" />
     <MauiIcon Include="Resources/AppIcon/pkforge.png" Color="#14121D" />
     <MauiSplashScreen Include="Resources/Splash/splash.png" Color="#14121D" BaseSize="180,180" />
     <MauiFont Include="Resources/Fonts/*.ttf" />

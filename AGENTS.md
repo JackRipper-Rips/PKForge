@@ -12,10 +12,21 @@ PKForge is a Pokémon save editor and cross-generation bank for Android, tuned f
 
 **All iOS port work happens on the `ios-port` branch.** Check it out before touching anything, and do not commit port work to `main`.
 
+**Two remotes, and they are not interchangeable:**
+
+| Remote | Repository | Use |
+|---|---|---|
+| `origin` | [`JackRipper-Rips/PKForge`](https://github.com/JackRipper-Rips/PKForge) — the fork | **Push here, and pull this branch's own history from here.** `ios-port` lives on this remote |
+| `upstream` | [`sofianeelhor/PKForge`](https://github.com/sofianeelhor/PKForge) — the original project | **Fetch only.** This is where the other project's new work arrives; never push to it |
+
 ```bash
+git remote -v                        # origin = the fork, upstream = the original
 git checkout ios-port
-git pull --rebase origin ios-port   # before starting, if the branch exists remotely
+git pull --rebase origin ios-port    # this branch's own commits, from the fork
+git fetch upstream                   # the original project's new work, read-only
 ```
+
+So: **pull and rebase the port from `origin`; pull upstream's changes from `upstream`.** The fork's `main` exists to mirror `upstream/main`. `origin` is the source of truth for everything the port has touched, `upstream` for everything it has not.
 
 **Commit after each change or feature — do not accumulate a large uncommitted tree.** A phase is many commits: the TFM change, each guard, each service, each workflow edit. One logical change per commit, with a message that says why it was needed.
 
@@ -33,10 +44,10 @@ Do not push, force-push, merge into `main` or open a pull request unless you wer
 
 ### Merging upstream
 
-The original project keeps moving while the port is developed, and this branch started from `main`. Expect divergence:
+The original project keeps moving while the port is developed, and this branch started from upstream's `main`. Expect divergence:
 
-- **Rebase or merge from `main` regularly**, and resolve conflicts with intent rather than mechanically. When `main` changes a file the port has guarded, keep both behaviours: the new Android code inside the guard, and the iOS side still compiling.
-- **New upstream features probably need porting.** A feature added to `main` arrives Android-only. It is not "the port is broken" — it is a task: add it to `docs/ios-port-progress.md` and handle it in the phase that owns that area.
+- **Rebase or merge from `upstream/main` regularly** — `git fetch upstream && git rebase upstream/main` — and resolve conflicts with intent rather than mechanically. Never rebase onto the fork's `main`, which only mirrors upstream and may be older. When `upstream/main` changes a file the port has guarded, keep both behaviours: the new Android code inside the guard, and the iOS side still compiling.
+- **New upstream features probably need porting.** A feature added to `upstream/main` arrives Android-only. It is not "the port is broken" — it is a task: add it to `docs/ios-port-progress.md` and handle it in the phase that owns that area.
 - **Never drop an upstream change to make the iOS build pass.** If a new Android-only dependency makes the iOS target fail, record it as a known gap instead.
 
 ## Build and test

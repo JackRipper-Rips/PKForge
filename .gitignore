@@ -47,5 +47,7 @@ tools/**/obj/
 /PKSafe/
 src/PKForge.App/Resources/Raw/sgdb.key
 /docs/*.md
+!/docs/ios-port-plan.md
+!/docs/ios-port-progress.md
 dist-diagnostic/
 dist/

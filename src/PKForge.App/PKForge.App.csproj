@@ -19,7 +19,10 @@
     <ApplicationTitle>PKForge</ApplicationTitle>
     <ApplicationVersion>321</ApplicationVersion>
     <ApplicationDisplayVersion>3.2.1</ApplicationDisplayVersion>
-    <RuntimeIdentifiers Condition="'$(TargetFramework)' == 'net10.0-android'">android-arm64</RuntimeIdentifiers>
+    <!-- Android stays the default at every evaluation level (the outer, cross-targeting
+         build has no $(TargetFramework)), so the APK path is unchanged. Only the iOS
+         target swaps it. -->
+    <RuntimeIdentifiers Condition="'$(TargetFramework)' != 'net10.0-ios'">android-arm64</RuntimeIdentifiers>
     <RuntimeIdentifiers Condition="'$(TargetFramework)' == 'net10.0-ios'">ios-arm64</RuntimeIdentifiers>
     <!-- LiveContainer requires iOS 16+; 15.0 is MAUI's own floor and leaves the choice open. -->
     <SupportedOSPlatformVersion Condition="'$(TargetFramework)' == 'net10.0-ios'">15.0</SupportedOSPlatformVersion>
